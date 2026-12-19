@@ -1,0 +1,297 @@
+<!doctype html>
+<html lang="zh-Hans">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="color-scheme" content="light" />
+    <title>凌烟阁本地工作台</title>
+    <link rel="icon" href="data:," />
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <header>
+      <div class="bar">
+        <strong class="brand">凌烟阁 · FT</strong>
+        <div class="tabs">
+          <button class="tab on" data-tab="play">跑</button>
+          <button class="tab" data-tab="setup">设置</button>
+        </div>
+        <span id="net" class="chip">Anubis</span>
+        <span id="lockState" class="chip">锁着</span>
+        <span id="block" class="chip">—</span>
+        <span id="busy" class="chip warn" hidden>—</span>
+        <button id="btnStop" class="cut" hidden>停止</button>
+      </div>
+    </header>
+
+    <main class="workspace">
+      <div class="workspace-main">
+      <section class="panel unlock-bar">
+        <div>
+          <div class="hero-t">本地工作台</div>
+          <p class="dim">页面只在这台电脑的 127.0.0.1 打开。没解锁也能查看链上状态；转账、拜师、开打都要先解锁。</p>
+          <p class="note">本工具用每个席位自己的私钥依次签名，不会改 EIP-7702 委托，可与已有武林大会账号共存。解锁和刷新只读取 keys.json，不会改写文件。</p>
+        </div>
+        <div class="ops">
+          <input id="pw" type="password" placeholder="密钥文件密码" autocomplete="current-password" />
+          <button id="btnUnlock">解锁</button>
+          <button id="btnLock">上锁</button>
+          <button id="btnReload">重新读取</button>
+          <button id="btnRefresh">刷新状态/师父信息</button>
+        </div>
+        <div class="ops auto-gas">
+          <label class="check"><input id="autoFundGas" type="checkbox" checked /> 队员 Gas 不足时，主号自动补 DAI</label>
+          <label class="check">补到 <input id="autoGasTarget" type="text" value="0.2" /> DAI</label>
+          <span class="dim">主号至少保留 1 DAI</span>
+        </div>
+      </section>
+
+      <div id="tab-play">
+        <section class="panel">
+          <div class="hero-t">总览统计</div>
+          <div class="stats">
+            <div class="stat"><div class="k">主号 DAI</div><div class="v" id="statMasterDAI">—</div></div>
+            <div class="stat"><div class="k">队员 DAI 合计</div><div class="v" id="statMembersDAI">—</div></div>
+            <div class="stat"><div class="k">全部 DAI</div><div class="v" id="statAllDAI">—</div></div>
+            <div class="stat"><div class="k">主号钱包 FT</div><div class="v" id="statMasterFT">—</div></div>
+            <div class="stat"><div class="k">队员钱包 FT</div><div class="v" id="statMembersFT">—</div></div>
+            <div class="stat"><div class="k">全部内部 FT</div><div class="v" id="statAllInternal">—</div></div>
+            <div class="stat"><div class="k">今日已完成 / 目标局数</div><div class="v" id="statRounds">—</div></div>
+            <div class="stat"><div class="k">已拜师 / 已授权</div><div class="v" id="statReady">—</div></div>
+            <div class="stat"><div class="k">入场费</div><div class="v" id="entryFee">90 FT</div></div>
+            <div class="stat"><div class="k">每日上限</div><div class="v" id="activityCap">12</div></div>
+            <div class="stat"><div class="k">当前排队</div><div class="v" id="waiting">—</div></div>
+            <div class="stat"><div class="k">当前局号</div><div class="v" id="currentGame">—</div></div>
+          </div>
+          <p id="rpcError" class="bad" hidden></p>
+        </section>
+
+        <section class="panel">
+          <div class="hero-t">准备区</div>
+          <p class="dim">一键准备会按选中席位依次执行：自动补 Gas、拜师、FT 授权。已拜师或已授权的项目会跳过。师父地址留空时，队员默认拜本地主号 [00]。门派可随机、轮流，或指定 0–23。</p>
+          <div class="row">
+            <label>自定义师父地址（主号必填，队员可留空）
+              <input id="customMaster" type="text" placeholder="留空则队员拜 [00]" />
+            </label>
+            <label>门派
+              <select id="sectChoice">
+                <optgroup label="批量分配模式">
+                  <option value="random" selected>自动随机分配（0–23 随机分散）</option>
+                  <option value="round_robin">按序号轮流分配（0→1→2…→23 循环）</option>
+                </optgroup>
+                <optgroup label="指定文臣（0–11）">
+                  <option value="0">0 · 长孙无忌（赵国公）</option>
+                  <option value="1">1 · 杜如晦（莱国公）</option>
+                  <option value="2">2 · 魏征（郑国公）</option>
+                  <option value="3">3 · 房玄龄（梁国公）</option>
+                  <option value="4">4 · 高士廉（申国公）</option>
+                  <option value="5">5 · 萧瑀（宋国公）</option>
+                  <option value="6">6 · 虞世南（永兴公）</option>
+                  <option value="7">7 · 刘政会（渝国公）</option>
+                  <option value="8">8 · 唐俭（莒国公）</option>
+                  <option value="9">9 · 张公谨（郯国公）</option>
+                  <option value="10">10 · 李靖（卫国公）</option>
+                  <option value="11">11 · 李勣（英国公）</option>
+                </optgroup>
+                <optgroup label="指定武将（12–23）">
+                  <option value="12">12 · 李孝恭（河间王）</option>
+                  <option value="13">13 · 尉迟敬德（鄂国公）</option>
+                  <option value="14">14 · 段志玄（褒国公）</option>
+                  <option value="15">15 · 刘弘基（夔国公）</option>
+                  <option value="16">16 · 屈突通（蒋国公）</option>
+                  <option value="17">17 · 殷开山（郧国公）</option>
+                  <option value="18">18 · 柴绍（谯国公）</option>
+                  <option value="19">19 · 长孙顺德（邳国公）</option>
+                  <option value="20">20 · 张亮（郧国公）</option>
+                  <option value="21">21 · 侯君集（陈国公）</option>
+                  <option value="22">22 · 程知节（卢国公）</option>
+                  <option value="23">23 · 秦琼（胡国公）</option>
+                </optgroup>
+              </select>
+            </label>
+            <label>每个选中队员补多少 DAI
+              <input id="gasAmount" type="text" value="0.05" />
+            </label>
+            <label>FT 分发方式
+              <select id="ftMode">
+                <option value="fixed">每人固定金额</option>
+                <option value="topup">补足到目标余额</option>
+              </select>
+            </label>
+            <label>FT 数量
+              <input id="ftAmount" type="text" value="1080" />
+            </label>
+          </div>
+          <div class="ops">
+            <button id="btnPrepare" class="go">一键准备（自动补 Gas + 拜师 + FT 授权）</button>
+            <button id="btnFundGas">批量补 Gas（DAI）</button>
+            <button id="btnFundFT">批量分发 FT</button>
+            <button id="btnRefreshPrepare">刷新状态/师父信息</button>
+          </div>
+        </section>
+
+        <section class="panel">
+          <div class="hero-t">开打与控制</div>
+          <div class="row">
+            <label>每号局数
+              <select id="rounds">
+                <option value="1">1 局</option>
+                <option value="6">6 局</option>
+                <option value="12" selected>12 局</option>
+                <option value="custom">自定义</option>
+              </select>
+            </label>
+            <label id="roundsCustomWrap" hidden>自定义局数
+              <input id="roundsCustom" type="number" min="1" max="12" value="12" />
+            </label>
+            <label>Gas 下限
+              <input id="gasFloor" type="number" min="21000" max="16000000" value="450000" />
+            </label>
+            <label>入场方式
+              <select id="entryMode">
+                <option value="ready_first" selected>能打就打 · 可执行账号先入场</option>
+                <option value="batch_24">按 24 人满桌凑批 · 每波最多 24 号同进</option>
+                <option value="serial">逐个串行 · 稳健单发</option>
+              </select>
+            </label>
+          </div>
+          <label class="check"><input id="autoFundFT" type="checkbox" checked /> 小号 FT 不够入场费时由主号自动补足差额</label>
+          <p class="dim">优先使用内部奖励入场（joinGameWithBalance），不够再花钱包 FT。需要时会自动授权。每局 90 FT，每天最多 12 局。点停止后，当前已发出的交易会等确认，然后不再发起下一笔。</p>
+          <div class="ops">
+            <button id="btnPreview">预演 Dry-Run</button>
+            <button id="btnPlay" class="go">开始开打</button>
+          </div>
+          <pre id="previewBox" class="preview" hidden></pre>
+        </section>
+
+        <section class="panel">
+          <div class="hero-t">资金与领奖</div>
+          <div class="row">
+            <label>回收后队员保留 DAI
+              <input id="sweepKeep" type="text" value="0.02" />
+            </label>
+            <label class="check"><input id="sweepAll" type="checkbox" /> 全收，只留本笔转账 Gas</label>
+          </div>
+          <div class="ops">
+            <button id="btnWithdraw">提取内部奖励</button>
+            <button id="btnCobuild">领取共建</button>
+            <button id="btnReferral">领取推荐奖励</button>
+            <button id="btnStipend">领取活跃津贴</button>
+            <button id="btnCollect">归集 FT 到主号</button>
+            <button id="btnHarvest" class="go">领取收益并归集 FT 到主号</button>
+            <button id="btnSweepGas">回收多余 Gas（DAI）到主号</button>
+          </div>
+        </section>
+
+        <section class="panel" id="accountBoard">
+          <div class="board-head">
+            <div class="hero-t">账号看板</div>
+            <button id="btnToggleBoard" type="button" class="board-toggle">收起账号列表 ▴</button>
+          </div>
+          <p class="dim">勾选要操作的账号，或填写席位范围如 1-47。账号按每 24 席自动分组。看板只读，不需要解锁。</p>
+          <div class="picked">
+            <span id="pickInfo">已选 0</span>
+            <button class="lnk" data-pick="all">全选</button>
+            <button class="lnk" data-pick="none">全不选</button>
+            <button class="lnk" data-pick="ready">只选能打的</button>
+            <button class="lnk" data-pick="banners">只选有帅旗的</button>
+            <label>席位范围
+              <input id="seatRange" type="text" placeholder="例如 1-47" />
+            </label>
+            <button id="btnApplyRange">按范围勾选</button>
+          </div>
+          <p id="boardTotals" class="dim">全部账号 · 帅旗 0 · 新增 0</p>
+          <div id="groupPills" class="group-pills"></div>
+          <div id="boardBody" class="board-body"></div>
+        </section>
+      </div>
+
+      <div id="tab-setup" hidden>
+        <section class="panel">
+          <div class="hero-t">账号管理</div>
+          <p class="dim">已有 FUNBOT 的 fun-game-bot-keystore v3 keys.json 可直接解锁。席位 [00] 可以是私钥，[01] 以后可以是助记词路径 m/44'/60'/0'/0/N。导入、改名、删除才会改写文件。</p>
+          <div class="row">
+            <label>类型
+              <select id="importKind">
+                <option value="member">队员</option>
+                <option value="master">主号</option>
+              </select>
+            </label>
+            <label>备注
+              <input id="importLabel" type="text" placeholder="例如 [01]" />
+            </label>
+            <label>派生路径（助记词可选）
+              <input id="importPath" type="text" placeholder="m/44'/60'/0'/0/1" />
+            </label>
+            <label>私钥或助记词
+              <input id="importSecret" type="password" autocomplete="off" />
+            </label>
+            <label>密钥文件密码
+              <input id="importPassword" type="password" autocomplete="current-password" />
+            </label>
+          </div>
+          <div class="ops">
+            <button id="btnImport">导入账号</button>
+          </div>
+          <div id="seatList" class="seat-list"></div>
+        </section>
+
+        <section class="panel">
+          <div class="hero-t">从已保存助记词批量派生小号</div>
+          <p class="dim">只有助记词账号能派生。路径为 m/44'/60'/0'/0/N。若主号是私钥导入，可从已保存助记词的队员继续派生。</p>
+          <div class="row">
+            <label>助记词组
+              <select id="deriveSource"></select>
+            </label>
+            <label>起始序号
+              <input id="deriveStart" type="number" min="0" value="1" />
+            </label>
+            <label>数量
+              <input id="deriveCount" type="number" min="1" max="100" value="5" />
+            </label>
+            <label>备注前缀
+              <input id="deriveLabel" type="text" value="队员" />
+            </label>
+            <label>密码
+              <input id="derivePassword" type="password" autocomplete="current-password" />
+            </label>
+          </div>
+          <div class="ops">
+            <button id="btnDerive">派生并加密保存</button>
+          </div>
+        </section>
+      </div>
+
+      </div>
+
+      <aside class="log-console" id="logConsole">
+        <div class="log-head">
+          <div>
+            <div class="log-title"><span class="live-dot" aria-hidden="true"></span>执行日志 · LIVE CONSOLE</div>
+            <div id="logStatus" class="log-status">就绪 · 等待操作</div>
+          </div>
+          <div class="log-tools">
+            <label class="check"><input id="logFollow" type="checkbox" checked /> 跟随最新</label>
+            <button id="btnLogPause" type="button">暂停显示</button>
+            <button id="btnLogClear" type="button">清空</button>
+          </div>
+        </div>
+        <div id="log" class="log"></div>
+        <div id="logFoot" class="log-foot">0 条记录 · 最近 200 条</div>
+      </aside>
+    </main>
+
+    <div id="modal" class="modal" hidden>
+      <div class="modal-card">
+        <div class="hero-t" id="modalTitle">请确认</div>
+        <pre id="modalBody"></pre>
+        <div class="ops">
+          <button id="modalCancel">取消</button>
+          <button id="modalOk" class="go">确认执行</button>
+        </div>
+      </div>
+    </div>
+
+    <script src="app.js"></script>
+  </body>
+</html>
