@@ -82,6 +82,7 @@ type View struct {
 	GasFloor        uint64           `json:"gasFloor"`
 	CanDerive       bool             `json:"canDerive"`
 	Totals          Totals           `json:"totals"`
+	Version         string           `json:"version"`
 }
 
 type State struct {

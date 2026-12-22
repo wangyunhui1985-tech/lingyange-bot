@@ -315,6 +315,7 @@ function render() {
   const v = state.view;
   if (!v) return;
   $("lockState").textContent = v.locked ? "锁着" : "已解锁";
+  $("appVersion").textContent = v.version ? `版本 ${v.version}` : "版本 —";
   $("block").textContent = v.overview && v.overview.block ? `区块 ${v.overview.block}` : "—";
   const running = !!(v.busy || (v.play && v.play.running));
   $("busy").hidden = !running;
@@ -676,6 +677,70 @@ $("seatList").addEventListener("click", async (ev) => {
     }
     render();
   } catch (err) {
+    alert(err.message);
+  }
+});
+
+function setUpdateStatus(text, bad) {
+  $("updateStatus").textContent = text;
+  $("updateStatus").className = bad ? "bad" : "note";
+}
+
+function fillUpdateInfo(info) {
+  $("updateCurrent").textContent = info.currentVersion || "—";
+  $("updateLatest").textContent = info.latestVersion || "—";
+  $("updateNotes").textContent = info.releaseNotes || "没有更多更新说明。";
+  if (info.hasUpdate) {
+    setUpdateStatus(`发现新版本 ${info.latestVersion}。可以点「立即一键更新」。更新不会改动 keys.json。`);
+  } else {
+    setUpdateStatus(`当前已是最新版本 ${info.currentVersion || ""}。`);
+  }
+}
+
+async function checkUpdate() {
+  setUpdateStatus("正在检查 GitHub 上的最新版本…");
+  const info = await api("/api/update/check");
+  fillUpdateInfo(info);
+  return info;
+}
+
+$("btnUpdate").addEventListener("click", async () => {
+  $("updateModal").hidden = false;
+  $("updateCurrent").textContent = (state.view && state.view.version) || "—";
+  try {
+    await checkUpdate();
+  } catch (err) {
+    setUpdateStatus(err.message, true);
+  }
+});
+
+$("btnCloseUpdate").addEventListener("click", () => {
+  $("updateModal").hidden = true;
+});
+
+$("btnCheckUpdate").addEventListener("click", async () => {
+  try {
+    await checkUpdate();
+  } catch (err) {
+    setUpdateStatus(err.message, true);
+  }
+});
+
+$("btnApplyUpdate").addEventListener("click", async () => {
+  try {
+    const info = await checkUpdate();
+    if (!info.hasUpdate) return;
+    const ok = await confirmAction(
+      "立即一键更新",
+      `将从 ${info.currentVersion} 更新到 ${info.latestVersion}。\n程序会自动下载、备份旧版并替换新版。\nkeys.json 不会被改动。\n如果正在开打或归集，请先停止任务。`,
+    );
+    if (!ok) return;
+    setUpdateStatus("正在下载并替换新版本，请稍候…");
+    const result = await api("/api/update/apply", {});
+    setUpdateStatus(result.restartHint || "更新完成。请关闭程序后重新启动，并强制刷新浏览器页面。");
+    alert(result.restartHint || "更新完成。请关闭程序后重新启动。");
+  } catch (err) {
+    setUpdateStatus(err.message, true);
     alert(err.message);
   }
 });

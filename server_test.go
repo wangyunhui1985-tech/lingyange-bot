@@ -81,6 +81,18 @@ func TestAPIAuthGuardUnlock(t *testing.T) {
 		t.Fatal("unlock did not open vault")
 	}
 
+	req = httptest.NewRequest(http.MethodGet, "/api/version", nil)
+	req.Host = "127.0.0.1:8931"
+	req.Header.Set("X-Token", token)
+	rec = httptest.NewRecorder()
+	h.ServeHTTP(rec, req)
+	if rec.Code != 200 {
+		t.Fatalf("version status %d body %s", rec.Code, rec.Body.String())
+	}
+	if !strings.Contains(rec.Body.String(), `"version"`) {
+		t.Fatalf("version body %s", rec.Body.String())
+	}
+
 	req = httptest.NewRequest(http.MethodGet, "/api/state?t="+token, nil)
 	req.Host = "localhost:8931"
 	rec = httptest.NewRecorder()
@@ -121,6 +133,26 @@ func TestAutoGasRequestFields(t *testing.T) {
 	opts, err := parseAutoGasOpts(&off, "0.2")
 	if err != nil || opts.Enabled {
 		t.Fatalf("autoFundGas false should disable: %+v %v", opts, err)
+	}
+}
+
+func TestUpdateApplyRejectsBusyTask(t *testing.T) {
+	srv, _, token := testServer(t)
+	if !srv.st.TryBusy("每日开打") {
+		t.Fatal("could not mark busy")
+	}
+	h := srv.Handler()
+	req := httptest.NewRequest(http.MethodPost, "/api/update/apply", strings.NewReader(`{}`))
+	req.Host = "127.0.0.1:8931"
+	req.Header.Set("X-Token", token)
+	req.Header.Set("Content-Type", "application/json")
+	rec := httptest.NewRecorder()
+	h.ServeHTTP(rec, req)
+	if rec.Code != 400 {
+		t.Fatalf("busy update status %d body %s", rec.Code, rec.Body.String())
+	}
+	if !strings.Contains(rec.Body.String(), "请先停止当前任务") {
+		t.Fatalf("busy update body %s", rec.Body.String())
 	}
 }
 
@@ -260,6 +292,9 @@ func TestEmbeddedUIAndJSSyntax(t *testing.T) {
 	}
 	if !bytes.Contains(page, []byte("LIVE CONSOLE")) || !bytes.Contains(page, []byte("收起账号列表")) || !bytes.Contains(page, []byte("groupPills")) {
 		t.Fatal("embedded index missing grouped board or live console")
+	}
+	if !bytes.Contains(page, []byte("一键更新")) || !bytes.Contains(page, []byte("立即一键更新")) {
+		t.Fatal("embedded index missing one-click update controls")
 	}
 	if !bytes.Contains(page, []byte("小号 FT 不够入场费时由主号自动补足差额")) {
 		t.Fatal("embedded index missing auto FT checkbox")

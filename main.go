@@ -96,7 +96,7 @@ func main() {
 		log.Fatalf("  %v", err)
 	}
 
-	log.Printf("  凌烟阁本地工作台 · FunTang / FT")
+	log.Printf("  凌烟阁本地工作台 · FunTang / FT · %s", currentVersion())
 	log.Printf("  密钥文件  %s%s", *keyfile, existsNote(ks.Exists()))
 	log.Printf("  环境      Anubis 主网 · chainId %d", chainID)
 	url := "http://" + ln.Addr().String() + "/?t=" + srv.Token()

@@ -42,6 +42,9 @@ func (s *Server) Token() string { return s.token }
 func (s *Server) Handler() http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("/api/state", s.guard(s.handleState, false, false))
+	mux.HandleFunc("/api/version", s.guard(s.handleVersion, false, false))
+	mux.HandleFunc("/api/update/check", s.guard(s.handleUpdateCheck, false, false))
+	mux.HandleFunc("/api/update/apply", s.guard(s.handleUpdateApply, true, false))
 	mux.HandleFunc("/api/refresh", s.guard(s.handleRefresh, true, false))
 	mux.HandleFunc("/api/preview", s.guard(s.handlePreview, true, false))
 	mux.HandleFunc("/api/unlock", s.guard(s.handleUnlock, true, false))
@@ -160,6 +163,7 @@ func (s *Server) snapshot() View {
 		}
 	}
 	v.Totals = Summarize(v.Rows, v.Overview)
+	v.Version = currentVersion()
 	if m := s.ks.MasterMeta(); m != nil {
 		v.Master = m.Address
 	}
@@ -186,6 +190,42 @@ func (s *Server) body(r *http.Request, out any) error {
 
 func (s *Server) handleState(w http.ResponseWriter, r *http.Request) {
 	s.writeJSON(w, 200, s.snapshot())
+}
+
+func (s *Server) handleVersion(w http.ResponseWriter, r *http.Request) {
+	s.writeJSON(w, 200, map[string]string{"version": currentVersion()})
+}
+
+func (s *Server) handleUpdateCheck(w http.ResponseWriter, r *http.Request) {
+	ctx, cancel := context.WithTimeout(r.Context(), 25*time.Second)
+	defer cancel()
+	info, err := CheckForUpdate(ctx)
+	if err != nil {
+		s.fail(w, 400, err)
+		return
+	}
+	s.writeJSON(w, 200, info)
+}
+
+func (s *Server) handleUpdateApply(w http.ResponseWriter, r *http.Request) {
+	if s.run.Progress().Running || s.st.Busy() != "" {
+		s.fail(w, 400, fmt.Errorf("请先停止当前任务，再进行更新"))
+		return
+	}
+	if !s.st.TryBusy("一键更新") {
+		s.fail(w, 400, fmt.Errorf("正在%s，等它做完", s.st.Busy()))
+		return
+	}
+	defer s.st.Idle()
+	ctx, cancel := context.WithTimeout(r.Context(), 8*time.Minute)
+	defer cancel()
+	result, err := ApplyUpdate(ctx)
+	if err != nil {
+		s.fail(w, 400, err)
+		return
+	}
+	s.st.Logf("ok", "已更新到 %s，请关闭程序后重新启动", result.LatestVersion)
+	s.writeJSON(w, 200, result)
 }
 
 func (s *Server) handleRefresh(w http.ResponseWriter, r *http.Request) {

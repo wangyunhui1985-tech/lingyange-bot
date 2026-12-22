@@ -17,6 +17,8 @@
           <button class="tab" data-tab="setup">设置</button>
         </div>
         <span id="net" class="chip">Anubis</span>
+        <span id="appVersion" class="chip">版本 —</span>
+        <button id="btnUpdate" type="button" class="go">一键更新</button>
         <span id="lockState" class="chip">锁着</span>
         <span id="block" class="chip">—</span>
         <span id="busy" class="chip warn" hidden>—</span>
@@ -288,6 +290,39 @@
         <div class="ops">
           <button id="modalCancel">取消</button>
           <button id="modalOk" class="go">确认执行</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="updateModal" class="modal" hidden>
+      <div class="modal-card update-card">
+        <div class="hero-t">一键更新</div>
+        <p class="dim">先检查有没有新版本。有更新时再点「立即一键更新」。更新只替换程序本身，不会改动 keys.json。</p>
+        <div class="update-versions">
+          <div><span class="dim">当前版本</span><strong id="updateCurrent">—</strong></div>
+          <div><span class="dim">最新版本</span><strong id="updateLatest">尚未检查</strong></div>
+        </div>
+        <pre id="updateNotes" class="update-notes">点「检查更新」后，这里会显示更新说明。</pre>
+        <p id="updateStatus" class="note">准备就绪。建议先点「检查更新」。</p>
+        <div class="ops">
+          <button id="btnCheckUpdate" type="button">检查更新</button>
+          <button id="btnApplyUpdate" type="button" class="go">立即一键更新</button>
+          <button id="btnCloseUpdate" type="button">关闭</button>
+        </div>
+        <div class="update-help">
+          <div class="hero-t">操作提示与使用方法</div>
+          <p><strong>方式一：网页一键更新</strong></p>
+          <ol class="steps">
+            <li>点击「检查更新」。</li>
+            <li>有新版本时，点击「立即一键更新」。</li>
+            <li>程序会自动从 GitHub 下载适合你电脑的最新版，先备份旧程序，再替换成新版。</li>
+            <li>全程不会改动 keys.json。</li>
+            <li>更新完成后，按提示关闭程序，再重新双击启动。浏览器请强制刷新一下页面。</li>
+          </ol>
+          <p><strong>方式二：双击脚本更新</strong></p>
+          <p>适合程序没打开，或 Windows 替换失败的时候。先关闭正在运行的程序，Mac 双击目录里的「一键更新.command」，Windows 双击「一键更新.bat」，等待提示完成后重新打开程序即可。</p>
+          <p><strong>温馨提示</strong></p>
+          <p>更新前会自动备份旧版程序。万一需要回退，把备份文件改回原名即可。keys.json 绝对不会被覆盖或删除。如果正在开打或归集，请先停止任务再更新。</p>
         </div>
       </div>
     </div>

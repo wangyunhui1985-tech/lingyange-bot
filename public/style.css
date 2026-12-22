@@ -112,6 +112,14 @@ th, td { border-bottom: 1px solid var(--line); padding: 8px 6px; text-align: lef
 }
 .modal[hidden] { display: none; }
 .modal-card { width: min(560px, 100%); max-height: calc(100vh - 32px); overflow: auto; background: #fff; border-radius: 16px; padding: 16px; }
+.update-card { width: min(680px, 100%); }
+.update-versions { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 12px 0; }
+.update-versions div { background: #f4efe6; border-radius: 12px; padding: 10px; }
+.update-versions strong { display: block; margin-top: 4px; font-size: 20px; }
+.update-notes { white-space: pre-wrap; background: #f7f4ee; border-radius: 12px; padding: 10px; max-height: 160px; overflow: auto; }
+.update-help { margin-top: 14px; }
+.update-help p { margin: 8px 0; }
+#btnUpdate { padding: 6px 12px; }
 .modal-card pre { white-space: pre-wrap; font: 500 14px/1.5 var(--sans); }
 label { display: grid; gap: 4px; font-size: 13px; color: var(--dim); }
 label.check { display: flex; align-items: center; gap: 8px; color: var(--ink); }

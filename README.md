@@ -19,10 +19,10 @@ Anubis Chain（chainId 6714）上的凌烟阁 / FunTang 自动代打与多账号
 
 | 压缩包 | 适用电脑 |
 | --- | --- |
-| `lingyange-bot-v1.1.1-darwin-arm64.zip` | Mac，M 系列芯片 |
-| `lingyange-bot-v1.1.1-darwin-amd64.zip` | Mac，Intel 芯片 |
-| `lingyange-bot-v1.1.1-windows-amd64.zip` | Windows 64 位 |
-| `lingyange-bot-v1.1.1-linux-amd64.zip` | Linux 64 位 |
+| `lingyange-bot-v1.2.0-darwin-arm64.zip` | Mac，M 系列芯片 |
+| `lingyange-bot-v1.2.0-darwin-amd64.zip` | Mac，Intel 芯片 |
+| `lingyange-bot-v1.2.0-windows-amd64.zip` | Windows 64 位 |
+| `lingyange-bot-v1.2.0-linux-amd64.zip` | Linux 64 位 |
 
 三步开始：
 
@@ -39,6 +39,43 @@ xattr -cr .
 然后再双击启动脚本。
 
 请保留启动后的终端窗口。关掉窗口，程序就会停止。
+
+## 如何更新（一键更新使用方法）
+
+### 旧版先手动升级到 v1.2.0
+
+`v1.0.0` 和 `v1.1.x` 还没有网页一键更新。请先关闭正在运行的程序，打开 [最新版本页面](https://github.com/wangyunhui1985-tech/lingyange-bot/releases/latest) 下载对应压缩包，只覆盖程序文件：
+
+- Mac 覆盖 `lingyange-bot`
+- Windows 覆盖 `lingyange-bot.exe`
+- Linux 覆盖 `lingyange-bot`
+
+**不要删除或覆盖 `keys.json`。** 升级到 `v1.2.0` 之后，就可以用下面两种一键更新。
+
+### 方式一：网页一键更新
+
+1. 打开程序后，点页面顶部的 **一键更新**。
+2. 点 **检查更新**。
+3. 有新版本时，点 **立即一键更新**。
+4. 程序会自动下载适合你电脑的最新版，先备份旧程序，再替换成新版。
+5. 全程不会改动 `keys.json`。
+6. 完成后关闭程序，重新双击启动，并强制刷新浏览器页面。
+
+### 方式二：双击脚本更新
+
+适合程序没打开，或 Windows 替换失败的时候。先关闭正在运行的程序：
+
+- Mac 双击 `一键更新.command`
+- Windows 双击 `一键更新.bat`
+- Linux 执行 `./update.sh`
+
+等待提示完成后，重新打开程序即可。
+
+### 回退
+
+更新前会自动备份旧版程序。万一需要回退，把备份文件改回原来的程序名即可。`keys.json` 绝对不会被覆盖或删除。
+
+每个压缩包里还有一份 `更新与使用说明.txt`，内容和这里相同，方便离线查看。
 
 ## 方式二：源码自行编译（和 FunBot 一样，最透明放心）
 

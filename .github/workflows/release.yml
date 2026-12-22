@@ -21,6 +21,11 @@ jobs:
         run: go test ./...
       - name: Check UI syntax
         run: node --check public/app.js
+      - name: Check update scripts
+        run: |
+          bash -n scripts/update-mac.command
+          bash -n scripts/update-linux.sh
+          bash -n scripts/build-release.sh
 
   release:
     if: startsWith(github.ref, 'refs/tags/v')
@@ -40,6 +45,23 @@ jobs:
       - name: Upload GitHub Release
         uses: softprops/action-gh-release@v2
         with:
+          body: |
+            ## 凌烟阁 Bot ${{ github.ref_name }}
+
+            本版本新增「一键更新」。
+
+            ### 网页一键更新
+            1. 打开程序后，点顶部「一键更新」。
+            2. 先点「检查更新」，有新版本时再点「立即一键更新」。
+            3. 程序会自动下载对应系统的新版本，备份旧程序并替换。
+            4. 全程不会改动 `keys.json`。
+            5. 完成后关闭程序，重新双击启动，并强制刷新浏览器页面。
+
+            ### 双击脚本更新
+            如果程序没打开，或 Windows 替换失败：先关闭正在运行的程序，Mac 双击 `一键更新.command`，Windows 双击 `一键更新.bat`，Linux 运行 `./update.sh`。
+
+            ### 回退
+            更新前会自动备份旧程序。需要回退时，把备份文件改回原来的程序名即可。`keys.json` 不会被覆盖或删除。
           files: |
             dist/lingyange-bot-*.zip
             dist/SHA256SUMS.txt
