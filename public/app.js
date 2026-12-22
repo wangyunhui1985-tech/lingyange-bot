@@ -124,7 +124,7 @@ function currentRows() {
   if (v.rows && v.rows.length) return v.rows;
   return (v.seats || []).map((s) => ({
     index: s.index, kind: s.kind, label: s.label, address: s.address,
-    dai: "—", ft: "—", internal: "—", stamina: "—", inQueue: false, master: "", heroId: "—", cobuildable: "—", referral: "—", stipend: "—",
+    dai: "—", ft: "—", internal: "—", stamina: "—", inQueue: false, master: "", heroId: "—", cobuildable: "—", referral: "—", stipend: "—", bannerReward: "—", courtStipend: "—",
   }));
 }
 
@@ -192,6 +192,8 @@ function accountRow(row) {
       <td>${esc(row.cobuildable || "—")}</td>
       <td>${esc(row.referral || "—")}</td>
       <td>${esc(row.stipend || "—")}</td>
+      <td>${esc(row.bannerReward || "—")}</td>
+      <td>${esc(row.courtStipend || "—")}</td>
     </tr>`;
 }
 
@@ -206,7 +208,7 @@ function renderBoard(rows) {
     const collapsed = state.collapsedGroups.has(group.n);
     const body = collapsed ? "" : `<div class="table-wrap"><table>
       <thead><tr>
-        <th></th><th>账号</th><th>DAI</th><th>FT</th><th>内部奖励</th><th>状态</th><th>场次</th><th>帅旗 ${sumField(group.rows, "banners")}</th><th>新增 ${sumField(group.rows, "newBanners")}</th><th>体力</th><th>排队</th><th>师父</th><th>门派</th><th>共建可领</th><th>推荐可领</th><th>活跃津贴</th>
+        <th></th><th>账号</th><th>DAI</th><th>FT</th><th>内部奖励</th><th>状态</th><th>场次</th><th>帅旗 ${sumField(group.rows, "banners")}</th><th>新增 ${sumField(group.rows, "newBanners")}</th><th>体力</th><th>排队</th><th>师父</th><th>门派</th><th>共建可领</th><th>推荐可领</th><th>活跃津贴</th><th>帅旗日赏</th><th>御赐封赏</th>
       </tr></thead>
       <tbody>${group.rows.map(accountRow).join("")}</tbody>
     </table></div>`;

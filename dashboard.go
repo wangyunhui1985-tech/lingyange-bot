@@ -179,6 +179,16 @@ func (c *Chain) loadAccount(ctx context.Context, seat VaultMeta, day uint64, day
 	row.Cobuildable = formatUnits(uintAt(11))
 	row.Referral = formatUnits(uintAt(12))
 	row.Stipend = formatUnits(uintAt(13))
+	if n, ok := c.bannerDailyClaimable(ctx, addr); ok {
+		row.BannerReward = formatUnits(n)
+	} else {
+		row.BannerReward = "—"
+	}
+	if n, ok := c.courtStipendClaimable(ctx, addr); ok {
+		row.CourtStipend = formatUnits(n)
+	} else {
+		row.CourtStipend = "—"
+	}
 	if row.Master != "" {
 		hero := uintAt(14)
 		row.HeroID = hero.String()

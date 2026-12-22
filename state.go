@@ -39,6 +39,8 @@ type AccountView struct {
 	Cobuildable    string `json:"cobuildable"`
 	Referral       string `json:"referral"`
 	Stipend        string `json:"stipend"`
+	BannerReward   string `json:"bannerReward"`
+	CourtStipend   string `json:"courtStipend"`
 	Games          string `json:"games"`
 	Error          string `json:"error,omitempty"`
 }

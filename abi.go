@@ -50,6 +50,7 @@ const (
 	selBannerToday         = "846a358e"
 	selBannerGamesDay      = "12a73002"
 	selBannerClaim         = "4ad6fee9"
+	selBannerClaimable     = "638ff252"
 	selCourtStipendClaim   = "f4799515"
 	selArenaGenesisTime    = "42c6498a"
 	selArenaGenesisDay     = "2231f19d"
@@ -57,6 +58,10 @@ const (
 
 // erc20TransferTopic is keccak256("Transfer(address,address,uint256)").
 var erc20TransferTopic = common.HexToHash("0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef")
+
+// bannerClaimableError is the custom-error selector returned by BannerLedger
+// 0x638ff252(address). The first word is the claimable FT amount.
+var bannerClaimableError = []byte{0x23, 0x8a, 0xa3, 0x26}
 
 func selector(sig string) []byte {
 	return crypto.Keccak256([]byte(sig))[:4]
@@ -193,6 +198,10 @@ func stipendClaimCall() []byte { return encodeVerified(selStipendClaim) }
 
 func bannerClaimCall() []byte { return encodeVerified(selBannerClaim) }
 
+func bannerClaimableCall(a common.Address) []byte {
+	return encodeVerified(selBannerClaimable, encodeAddress(a))
+}
+
 func courtStipendClaimCall() []byte { return encodeVerified(selCourtStipendClaim) }
 
 func lineageBindCall(heroID uint8, master common.Address) []byte {
@@ -274,7 +283,7 @@ func init() {
 	nonstandard := []string{
 		selJoinGameWithBalance, selRewardClaimableOf, selRewardWithdraw,
 		selPendingOf, selReferralClaimableOf, selReferralClaim, selStipendClaim,
-		selBannerClaim,
+		selBannerClaim, selBannerClaimable,
 	}
 	for _, hexsel := range nonstandard {
 		_ = mustSel(hexsel)

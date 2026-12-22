@@ -19,10 +19,10 @@ Anubis Chain（chainId 6714）上的凌烟阁 / FunTang 自动代打与多账号
 
 | 压缩包 | 适用电脑 |
 | --- | --- |
-| `lingyange-bot-v1.1.0-darwin-arm64.zip` | Mac，M 系列芯片 |
-| `lingyange-bot-v1.1.0-darwin-amd64.zip` | Mac，Intel 芯片 |
-| `lingyange-bot-v1.1.0-windows-amd64.zip` | Windows 64 位 |
-| `lingyange-bot-v1.1.0-linux-amd64.zip` | Linux 64 位 |
+| `lingyange-bot-v1.1.1-darwin-arm64.zip` | Mac，M 系列芯片 |
+| `lingyange-bot-v1.1.1-darwin-amd64.zip` | Mac，Intel 芯片 |
+| `lingyange-bot-v1.1.1-windows-amd64.zip` | Windows 64 位 |
+| `lingyange-bot-v1.1.1-linux-amd64.zip` | Linux 64 位 |
 
 三步开始：
 
@@ -133,7 +133,7 @@ CGO_ENABLED=0 go build -o lingyange-bot .
 
 ### 账号看板
 
-账号按每 24 席自动分组，可以整表折叠，也可以单独展开或收起某一组。DAI 显示 3 位小数。状态、场次、帅旗、今日新增都是只读查询。宽屏右侧是固定的实时执行日志。
+账号按每 24 席自动分组，可以整表折叠，也可以单独展开或收起某一组。DAI 显示 3 位小数。状态、场次、帅旗、今日新增、帅旗日赏和御赐封赏都是只读查询。宽屏右侧是固定的实时执行日志。
 
 ### 资金与领奖
 
