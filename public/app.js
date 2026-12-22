@@ -581,7 +581,7 @@ $("btnCobuild").addEventListener("click", () => withConfirm("领取共建", "选
 $("btnReferral").addEventListener("click", () => withConfirm("领取推荐奖励", "选中账号会领取推荐奖池中可领的 FT。", () => api("/api/claim-referral", actionPayload(autoGasPayload()))));
 $("btnStipend").addEventListener("click", () => withConfirm("领取活跃津贴", "选中账号会调用 StateLedger 领取待领奖励。没有待领金额的账号会跳过。", () => api("/api/claim-stipend", actionPayload(autoGasPayload()))));
 $("btnCollect").addEventListener("click", () => withConfirm("归集 FT 到主号", "选中队员会把钱包里的 FT 转到主号。主号自己会跳过。", () => api("/api/collect", actionPayload(autoGasPayload()))));
-$("btnHarvest").addEventListener("click", () => withConfirm("领取收益并归集 FT 到主号", "每个选中账号会依次提取内部奖励、领取共建、推荐奖励和活跃津贴，再把钱包 FT 归集到主号。", () => api("/api/harvest", actionPayload(autoGasPayload()))));
+$("btnHarvest").addEventListener("click", () => withConfirm("领取收益并归集 FT 到主号", "每个选中账号会依次提取内部奖励、领取共建、推荐奖励、活跃津贴、帅旗日赏和御赐封赏，再把钱包 FT 归集到主号。", () => api("/api/harvest", actionPayload(autoGasPayload()))));
 $("btnSweepGas").addEventListener("click", () => withConfirm(
   "回收多余 Gas 到主号",
   $("sweepAll").checked ? "全收队员多余 DAI，只留下本笔转账所需 Gas。" : `队员保留 ${$("sweepKeep").value || "0.02"} DAI，其余转回主号。`,

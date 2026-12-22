@@ -840,6 +840,8 @@ func (r *Runner) HarvestAndCollect(ctx context.Context, who []common.Address) er
 			func() error { return r.cobuildSeat(ctx, seat) },
 			func() error { return r.referralSeat(ctx, seat) },
 			func() error { return r.claimStipendSeat(ctx, seat) },
+			func() error { return r.claimBannerSeat(ctx, seat) },
+			func() error { return r.claimCourtStipendSeat(ctx, seat) },
 			func() error { return r.collectSeat(ctx, seat) },
 		}
 		var first error

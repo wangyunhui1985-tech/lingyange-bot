@@ -28,6 +28,11 @@ type fakeCall struct {
 type fakeRPC struct {
 	mu            sync.Mutex
 	stipendRevert bool
+	bannerReady   bool
+	bannerRevert  bool
+	courtRevert   bool
+	courtAmount   *big.Int
+	bannerAmount  *big.Int
 	claimRevert   map[string]bool
 	pending       *big.Int
 	claimable     map[string]*big.Int
@@ -39,6 +44,8 @@ type fakeRPC struct {
 	nonces        map[string]uint64
 	inFlight      map[string]int
 	pendingTx     map[string]string
+	pendingSel    map[string]string
+	pendingFrom   map[string]string
 	peak          int
 	overlap       bool
 }
@@ -95,6 +102,10 @@ func (f *fakeRPC) handleCall(w http.ResponseWriter, id any, params json.RawMessa
 	f.mu.Lock()
 	f.calls = append(f.calls, fakeCall{From: strings.ToLower(call["from"]), To: strings.ToLower(call["to"]), Selector: sel})
 	stipendRevert := f.stipendRevert
+	bannerReady := f.bannerReady
+	bannerRevert := f.bannerRevert
+	courtRevert := f.courtRevert
+	courtAmount := f.courtAmount
 	claimRevert := f.claimRevert[sel]
 	pending := f.pending
 	claimable := f.claimable[sel]
@@ -110,6 +121,18 @@ func (f *fakeRPC) handleCall(w http.ResponseWriter, id any, params json.RawMessa
 			return
 		}
 		writeRPC(w, id, "0x")
+	case selBannerClaim:
+		if bannerRevert || !bannerReady {
+			writeRPCError(w, id, 3, "execution reverted: Banner: no mining rights to claim")
+			return
+		}
+		writeRPC(w, id, "0x")
+	case selCourtStipendClaim:
+		if courtRevert {
+			writeRPCError(w, id, 3, "execution reverted: Stipend: not qualified")
+			return
+		}
+		writeRPC(w, id, uintHex(courtAmount))
 	case selRewardWithdraw, selCobuildClaim, selReferralClaim:
 		if claimRevert {
 			writeRPCError(w, id, 3, "execution reverted: Lineage: nothing to claim")
@@ -184,7 +207,16 @@ func (f *fakeRPC) handleSend(w http.ResponseWriter, id any, params json.RawMessa
 	if f.pendingTx == nil {
 		f.pendingTx = map[string]string{}
 	}
-	f.pendingTx[strings.ToLower(tx.Hash().Hex())] = key
+	if f.pendingSel == nil {
+		f.pendingSel = map[string]string{}
+	}
+	if f.pendingFrom == nil {
+		f.pendingFrom = map[string]string{}
+	}
+	hash := strings.ToLower(tx.Hash().Hex())
+	f.pendingTx[hash] = key
+	f.pendingSel[hash] = sel
+	f.pendingFrom[hash] = key
 	f.sends = append(f.sends, sel)
 	f.mu.Unlock()
 	writeRPC(w, id, tx.Hash().Hex())
@@ -228,11 +260,22 @@ func (f *fakeRPC) handleReceipt(w http.ResponseWriter, id any, params json.RawMe
 	}
 	f.mu.Lock()
 	delay := f.receiptDelay
+	sel := f.pendingSel[strings.ToLower(hash)]
+	from := f.pendingFrom[strings.ToLower(hash)]
+	bannerAmount := f.bannerAmount
+	courtAmount := f.courtAmount
 	f.mu.Unlock()
 	if delay > 0 {
 		time.Sleep(delay)
 	}
 	f.finishSend(hash)
+	logs := []any{}
+	switch sel {
+	case selBannerClaim:
+		logs = append(logs, ftTransferLog(hash, addrBanner, from, bannerAmount))
+	case selCourtStipendClaim:
+		logs = append(logs, ftTransferLog(hash, addrCourtStipend, from, courtAmount))
+	}
 	writeRPC(w, id, map[string]any{
 		"transactionHash":   hash,
 		"transactionIndex":  "0x0",
@@ -245,9 +288,29 @@ func (f *fakeRPC) handleReceipt(w http.ResponseWriter, id any, params json.RawMe
 		"effectiveGasPrice": "0x1",
 		"status":            "0x1",
 		"logsBloom":         "0x" + strings.Repeat("00", 256),
-		"logs":              []any{},
+		"logs":              logs,
 		"type":              "0x0",
 	})
+}
+
+func ftTransferLog(txHash string, from common.Address, to string, amount *big.Int) map[string]any {
+	if amount == nil {
+		amount = big.NewInt(0)
+	}
+	if to == "" {
+		to = "0x0000000000000000000000000000000000000001"
+	}
+	return map[string]any{
+		"address":          addrFT.Hex(),
+		"topics":           []string{erc20TransferTopic.Hex(), common.BytesToHash(from.Bytes()).Hex(), common.HexToHash(to).Hex()},
+		"data":             uintHex(amount),
+		"blockNumber":      "0x1",
+		"transactionHash":  txHash,
+		"transactionIndex": "0x0",
+		"blockHash":        "0x" + strings.Repeat("22", 32),
+		"logIndex":         "0x0",
+		"removed":          false,
+	}
 }
 
 func (f *fakeRPC) sendsCopy() []string {
@@ -257,11 +320,15 @@ func (f *fakeRPC) sendsCopy() []string {
 }
 
 func (f *fakeRPC) stipendCalls() []fakeCall {
+	return f.callsFor(selStipendClaim)
+}
+
+func (f *fakeRPC) callsFor(sel string) []fakeCall {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	var out []fakeCall
 	for _, call := range f.calls {
-		if call.Selector == selStipendClaim {
+		if call.Selector == sel {
 			out = append(out, call)
 		}
 	}

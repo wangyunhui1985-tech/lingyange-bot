@@ -19,10 +19,10 @@ Anubis Chain（chainId 6714）上的凌烟阁 / FunTang 自动代打与多账号
 
 | 压缩包 | 适用电脑 |
 | --- | --- |
-| `lingyange-bot-v1.0.0-darwin-arm64.zip` | Mac，M 系列芯片 |
-| `lingyange-bot-v1.0.0-darwin-amd64.zip` | Mac，Intel 芯片 |
-| `lingyange-bot-v1.0.0-windows-amd64.zip` | Windows 64 位 |
-| `lingyange-bot-v1.0.0-linux-amd64.zip` | Linux 64 位 |
+| `lingyange-bot-v1.1.0-darwin-arm64.zip` | Mac，M 系列芯片 |
+| `lingyange-bot-v1.1.0-darwin-amd64.zip` | Mac，Intel 芯片 |
+| `lingyange-bot-v1.1.0-windows-amd64.zip` | Windows 64 位 |
+| `lingyange-bot-v1.1.0-linux-amd64.zip` | Linux 64 位 |
 
 三步开始：
 
@@ -137,7 +137,7 @@ CGO_ENABLED=0 go build -o lingyange-bot .
 
 ### 资金与领奖
 
-可以提取内部奖励、领取共建、推荐奖励和活跃津贴，把 FT 归集到主号，并回收队员多余的 DAI Gas。
+可以提取内部奖励、领取共建、推荐奖励、活跃津贴、帅旗日赏和御赐封赏，把 FT 归集到主号，并回收队员多余的 DAI Gas。「领取并归集」会先领完这些收益，再把队员钱包里的 FT 转到主号。
 
 ## 安全说明
 

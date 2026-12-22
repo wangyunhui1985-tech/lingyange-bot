@@ -72,6 +72,12 @@ func TestSelectorsAndABI(t *testing.T) {
 	if got := hex.EncodeToString(stipendClaimCall()); got != selStipendClaim {
 		t.Fatalf("stipend claim selector %s", got)
 	}
+	if got := hex.EncodeToString(bannerClaimCall()); got != selBannerClaim {
+		t.Fatalf("banner claim selector %s", got)
+	}
+	if got := hex.EncodeToString(courtStipendClaimCall()); got != selCourtStipendClaim {
+		t.Fatalf("court stipend claim selector %s", got)
+	}
 	if got := hex.EncodeToString(referralClaimableCall(common.Address{})[:4]); got != selReferralClaimableOf {
 		t.Fatalf("referral claimable selector %s", got)
 	}

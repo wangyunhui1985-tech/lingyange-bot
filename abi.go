@@ -49,9 +49,14 @@ const (
 	selBannerCount         = "90a52645"
 	selBannerToday         = "846a358e"
 	selBannerGamesDay      = "12a73002"
+	selBannerClaim         = "4ad6fee9"
+	selCourtStipendClaim   = "f4799515"
 	selArenaGenesisTime    = "42c6498a"
 	selArenaGenesisDay     = "2231f19d"
 )
+
+// erc20TransferTopic is keccak256("Transfer(address,address,uint256)").
+var erc20TransferTopic = common.HexToHash("0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef")
 
 func selector(sig string) []byte {
 	return crypto.Keccak256([]byte(sig))[:4]
@@ -186,6 +191,10 @@ func statePendingCall(a common.Address) []byte {
 
 func stipendClaimCall() []byte { return encodeVerified(selStipendClaim) }
 
+func bannerClaimCall() []byte { return encodeVerified(selBannerClaim) }
+
+func courtStipendClaimCall() []byte { return encodeVerified(selCourtStipendClaim) }
+
 func lineageBindCall(heroID uint8, master common.Address) []byte {
 	return encodeVerified(selBind, encodeUint8(heroID), encodeAddress(master))
 }
@@ -253,6 +262,7 @@ func init() {
 		"gamesPlayedOnDayOf(address,uint256)":         selBannerGamesDay,
 		"genesisTime()":                               selArenaGenesisTime,
 		"genesisUtcDay()":                             selArenaGenesisDay,
+		"claimStipend()":                              selCourtStipendClaim,
 	}
 	for sig, want := range standard {
 		got := hex.EncodeToString(selector(sig))
@@ -264,6 +274,7 @@ func init() {
 	nonstandard := []string{
 		selJoinGameWithBalance, selRewardClaimableOf, selRewardWithdraw,
 		selPendingOf, selReferralClaimableOf, selReferralClaim, selStipendClaim,
+		selBannerClaim,
 	}
 	for _, hexsel := range nonstandard {
 		_ = mustSel(hexsel)
