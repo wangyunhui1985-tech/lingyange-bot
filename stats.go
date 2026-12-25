@@ -23,9 +23,9 @@ type Totals struct {
 }
 
 func Summarize(rows []AccountView, ov ChainOverview) Totals {
-	cap := activityCap
+	baseCap := activityCap
 	if n, err := strconv.Atoi(ov.ActivityCap); err == nil && n > 0 {
-		cap = n
+		baseCap = n
 	}
 	fee := entryFeeWei()
 	if ov.EntryFee != "" {
@@ -36,7 +36,7 @@ func Summarize(rows []AccountView, ov ChainOverview) Totals {
 
 	masterDAI, masterFT, masterInternal := big.NewInt(0), big.NewInt(0), big.NewInt(0)
 	membersDAI, membersFT, membersInternal := big.NewInt(0), big.NewInt(0), big.NewInt(0)
-	out := Totals{Seats: len(rows), Target: len(rows) * cap}
+	out := Totals{Seats: len(rows)}
 
 	for _, row := range rows {
 		daiText := row.DAI
@@ -61,9 +61,9 @@ func Summarize(rows []AccountView, ov ChainOverview) Totals {
 		if allowanceAtLeast(row.Allowance, fee) {
 			out.Approved++
 		}
-		if stamina, err := strconv.Atoi(row.Stamina); err == nil && stamina >= 0 && stamina <= cap {
-			out.Played += cap - stamina
-		}
+		played, cap := accountDailyProgress(row, baseCap)
+		out.Played += played
+		out.Target += cap
 	}
 
 	out.MasterDAI = formatUnits(masterDAI)
@@ -76,6 +76,20 @@ func Summarize(rows []AccountView, ov ChainOverview) Totals {
 	out.AllFT = formatUnits(new(big.Int).Add(masterFT, membersFT))
 	out.AllInternal = formatUnits(new(big.Int).Add(masterInternal, membersInternal))
 	return out
+}
+
+func accountDailyProgress(row AccountView, baseCap int) (played, cap int) {
+	if played, cap, ok := parseRoundsPair(row.Rounds); ok && cap > 0 {
+		return played, cap
+	}
+	stamina, err := strconv.Atoi(row.Stamina)
+	if err != nil || stamina < 0 {
+		if baseCap < 1 {
+			baseCap = activityCap
+		}
+		return 0, baseCap
+	}
+	return dailyRounds(stamina, 0, false, baseCap)
 }
 
 func allowanceAtLeast(display string, min *big.Int) bool {

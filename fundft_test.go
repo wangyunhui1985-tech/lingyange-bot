@@ -120,6 +120,27 @@ func TestAccountStatusAndRounds(t *testing.T) {
 	if playedRounds(10, 12) != 2 || playedRounds(0, 12) != 12 {
 		t.Fatal("played rounds should be cap - getStamina")
 	}
+	if playedRounds(14, 12) != 0 {
+		t.Fatal("remaining stamina above the base cap should still count as unplayed")
+	}
+	played, cap := dailyRounds(14, 0, true, 12)
+	if played != 0 || cap != 14 {
+		t.Fatalf("fresh banner stamina daily rounds %d/%d", played, cap)
+	}
+	played, cap = dailyRounds(2, 12, true, 12)
+	if played != 12 || cap != 14 {
+		t.Fatalf("banner account mid-day rounds %d/%d", played, cap)
+	}
+	played, cap = dailyRounds(0, 15, true, 12)
+	if played != 15 || cap != 15 {
+		t.Fatalf("banner account finished day %d/%d", played, cap)
+	}
+	if accountStatus(15, 15, true, false) != "打满" {
+		t.Fatal("banner account with zero stamina should be 打满")
+	}
+	if accountStatus(12, 14, false, false) != "空闲" {
+		t.Fatal("banner account with leftover stamina should stay 空闲")
+	}
 }
 
 func mustUnits(s string) *big.Int {

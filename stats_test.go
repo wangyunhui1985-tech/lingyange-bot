@@ -22,3 +22,15 @@ func TestSummarizeDashboardTotals(t *testing.T) {
 		t.Fatalf("bound/approved %+v", got)
 	}
 }
+
+func TestSummarizeBannerStaminaAboveBaseCap(t *testing.T) {
+	rows := []AccountView{
+		{Kind: "master", DAI: "1", FT: "90", Internal: "0", Stamina: "14", Rounds: "0/14", Master: "0x1", Allowance: "1000"},
+		{Kind: "member", DAI: "1", FT: "90", Internal: "0", Stamina: "2", Rounds: "12/14", Master: "0x1", Allowance: "90"},
+		{Kind: "member", DAI: "1", FT: "90", Internal: "0", Stamina: "15", Master: "0x1", Allowance: "90"},
+	}
+	got := Summarize(rows, ChainOverview{ActivityCap: "12", EntryFee: "90"})
+	if got.Played != 12 || got.Target != 43 {
+		t.Fatalf("banner rounds %d/%d", got.Played, got.Target)
+	}
+}
