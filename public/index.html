@@ -61,7 +61,7 @@
             <div class="stat"><div class="k">今日已完成 / 目标局数</div><div class="v" id="statRounds">—</div></div>
             <div class="stat"><div class="k">已拜师 / 已授权</div><div class="v" id="statReady">—</div></div>
             <div class="stat"><div class="k">入场费</div><div class="v" id="entryFee">90 FT</div></div>
-            <div class="stat"><div class="k">每日上限</div><div class="v" id="activityCap">12</div></div>
+            <div class="stat"><div class="k">基础每日上限</div><div class="v" id="activityCap">12</div></div>
             <div class="stat"><div class="k">当前排队</div><div class="v" id="waiting">—</div></div>
             <div class="stat"><div class="k">当前局号</div><div class="v" id="currentGame">—</div></div>
           </div>
@@ -137,14 +137,15 @@
           <div class="row">
             <label>每号局数
               <select id="rounds">
+                <option value="0" selected>打满全部体力（按链上实际体力）</option>
                 <option value="1">1 局</option>
                 <option value="6">6 局</option>
-                <option value="12" selected>12 局</option>
+                <option value="12">12 局</option>
                 <option value="custom">自定义</option>
               </select>
             </label>
             <label id="roundsCustomWrap" hidden>自定义局数
-              <input id="roundsCustom" type="number" min="1" max="12" value="12" />
+              <input id="roundsCustom" type="number" min="1" value="12" />
             </label>
             <label>Gas 下限
               <input id="gasFloor" type="number" min="21000" max="16000000" value="450000" />
@@ -158,7 +159,7 @@
             </label>
           </div>
           <label class="check"><input id="autoFundFT" type="checkbox" checked /> 小号 FT 不够入场费时由主号自动补足差额</label>
-          <p class="dim">优先使用内部奖励入场（joinGameWithBalance），不够再花钱包 FT。需要时会自动授权。每局 90 FT，每天最多 12 局。点停止后，当前已发出的交易会等确认，然后不再发起下一笔。</p>
+          <p class="dim">优先使用内部奖励入场（joinGameWithBalance），不够再花钱包 FT。需要时会自动授权。每局 90 FT。默认按链上剩余体力打满；持有帅旗的账号每日体力可能超过基础 12 局，自定义局数也可以大于 12。点停止后，当前已发出的交易会等确认，然后不再发起下一笔。</p>
           <div class="ops">
             <button id="btnPreview">预演 Dry-Run</button>
             <button id="btnPlay" class="go">开始开打</button>

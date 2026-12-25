@@ -257,6 +257,12 @@ function roundsValue() {
   return Number($("rounds").value);
 }
 
+function roundsNote() {
+  const n = roundsValue();
+  if (!Number.isFinite(n) || n <= 0) return "每号打满链上剩余体力";
+  return `每号最多 ${n} 局`;
+}
+
 function parseRange(spec) {
   const cleaned = spec.replace(/\s+/g, "");
   if (!cleaned) throw new Error("席位范围是空的");
@@ -333,7 +339,7 @@ function render() {
   $("statRounds").textContent = `${totals.played ?? "—"} / ${totals.target ?? "—"}`;
   $("statReady").textContent = `${totals.bound ?? "—"} / ${totals.approved ?? "—"}`;
   $("entryFee").textContent = `${ov.entryFee || "90"} FT`;
-  $("activityCap").textContent = ov.activityCap || "12";
+  $("activityCap").textContent = ov.activityCap || "—";
   $("waiting").textContent = ov.waiting || "—";
   $("currentGame").textContent = ov.currentGame || "—";
   $("rpcError").hidden = !ov.rpcError;
@@ -544,7 +550,7 @@ $("btnPreview").addEventListener("click", async () => {
     const res = await api("/api/preview", { who, autoFundFT: $("autoFundFT").checked, entryMode: $("entryMode").value });
     $("previewBox").hidden = false;
     const lines = (res.preview || []).map((p) =>
-      `${short(p.address)}  ${p.canPlay ? "可打" : "暂不可打"}  ${p.method}  内部 ${p.useInternal}  钱包 ${p.walletDelta}  预计补 FT ${p.topUpFT || "0"}  预计补 Gas ${p.topUpGas || "0"}\n  ${p.reason}`
+      `${short(p.address)}  ${p.canPlay ? "可打" : "暂不可打"}  体力 ${p.stamina ?? "—"}  ${p.method}  内部 ${p.useInternal}  钱包 ${p.walletDelta}  预计补 FT ${p.topUpFT || "0"}  预计补 Gas ${p.topUpGas || "0"}\n  ${p.reason}`
     );
     $("previewBox").textContent = `${previewSummaryText(res.summary)}\n\n${lines.join("\n\n")}`;
   } catch (err) {
@@ -553,6 +559,11 @@ $("btnPreview").addEventListener("click", async () => {
 });
 
 $("btnPlay").addEventListener("click", async () => {
+  const rounds = roundsValue();
+  if ($("rounds").value === "custom" && (!Number.isFinite(rounds) || rounds < 1)) {
+    alert("自定义局数至少为 1，也可以大于 12");
+    return;
+  }
   let estimate = "预计补齐：未能预估";
   try {
     const who = selectedList();
@@ -565,8 +576,8 @@ $("btnPlay").addEventListener("click", async () => {
   }
   withConfirm(
     "开始每日开打",
-    `每号最多 ${roundsValue()} 局，Gas 下限 ${$("gasFloor").value}。会优先花内部奖励，必要时自动授权 FT。${autoFundFTNote()}${estimate}`,
-    () => api("/api/play/start", actionPayload({ rounds: roundsValue(), gasFloor: Number($("gasFloor").value), autoFundFT: $("autoFundFT").checked, entryMode: $("entryMode").value, ...autoGasPayload() })),
+    `${roundsNote()}，Gas 下限 ${$("gasFloor").value}。会优先花内部奖励，必要时自动授权 FT。${autoFundFTNote()}${estimate}`,
+    () => api("/api/play/start", actionPayload({ rounds, gasFloor: Number($("gasFloor").value), autoFundFT: $("autoFundFT").checked, entryMode: $("entryMode").value, ...autoGasPayload() })),
   );
 });
 

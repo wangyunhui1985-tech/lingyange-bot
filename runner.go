@@ -280,12 +280,7 @@ func (r *Runner) StartPlay(who []common.Address, rounds int, gasFloor uint64, en
 	if err != nil {
 		return err
 	}
-	if rounds < 1 {
-		rounds = 1
-	}
-	if rounds > activityCap {
-		rounds = activityCap
-	}
+	full := wantsFullStamina(rounds)
 	if gasFloor > 0 {
 		r.chain.SetGasFloor(gasFloor)
 	}
@@ -300,7 +295,7 @@ func (r *Runner) StartPlay(who []common.Address, rounds int, gasFloor uint64, en
 		return err
 	}
 	r.mu.Lock()
-	r.play = PlayProgress{Running: true, Rounds: rounds}
+	r.play = PlayProgress{Running: true, Rounds: playRoundLimit(rounds, 0)}
 	r.mu.Unlock()
 
 	go func() {
@@ -309,15 +304,30 @@ func (r *Runner) StartPlay(who []common.Address, rounds int, gasFloor uint64, en
 			r.st.Idle()
 			_ = r.Refresh(context.Background())
 		}()
-		r.st.Logf("ok", "开始每日开打：%d 个账号，每号最多 %d 局，入场方式 %s", len(who), rounds, EntryModeLabel(mode))
+		limit := playRoundLimit(rounds, 0)
+		if full {
+			limit = playRoundLimit(rounds, r.maxRemainingStamina(ctx, who))
+			r.mu.Lock()
+			r.play.Rounds = limit
+			r.mu.Unlock()
+			if limit < 1 {
+				r.st.Logf("ok", "选中账号今日体力已用完")
+				return
+			}
+		}
+		r.st.Logf("ok", "%s", playStartLog(len(who), limit, full, EntryModeLabel(mode)))
 		if mode != entrySerial {
-			r.playRounds(ctx, who, rounds, mode)
+			r.playRounds(ctx, who, limit, mode)
 			r.st.Logf("ok", "本轮开打结束")
 			return
 		}
-		for round := 1; round <= rounds; round++ {
+		for round := 1; round <= limit; round++ {
 			if ctx.Err() != nil {
 				r.st.Logf("warn", "已停止后续开打")
+				return
+			}
+			if !r.anyAccountStamina(ctx, who) {
+				r.st.Logf("ok", "选中账号今日体力已用完")
 				return
 			}
 			r.mu.Lock()

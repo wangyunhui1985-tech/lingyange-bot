@@ -42,6 +42,7 @@ func (c *Chain) Overview(ctx context.Context) ChainOverview {
 
 func (c *Chain) LoadAccounts(ctx context.Context, seats []VaultMeta) []AccountView {
 	day, dayOK := c.bannerDay(ctx)
+	baseCap := c.baseActivityCap(ctx)
 	rows := make([]AccountView, len(seats))
 	var wg sync.WaitGroup
 	sem := make(chan struct{}, 8)
@@ -51,11 +52,18 @@ func (c *Chain) LoadAccounts(ctx context.Context, seats []VaultMeta) []AccountVi
 			defer wg.Done()
 			sem <- struct{}{}
 			defer func() { <-sem }()
-			rows[i] = c.loadAccount(ctx, seat, day, dayOK)
+			rows[i] = c.loadAccount(ctx, seat, day, dayOK, baseCap)
 		}(i, seat)
 	}
 	wg.Wait()
 	return rows
+}
+
+func (c *Chain) baseActivityCap(ctx context.Context) int {
+	if v, err := c.CallUint(ctx, addrGame, gameCall(selActivityCap)); err == nil && v != nil && v.IsInt64() && v.Int64() > 0 {
+		return int(v.Int64())
+	}
+	return activityCap
 }
 
 func (c *Chain) bannerDay(ctx context.Context) (uint64, bool) {
@@ -72,7 +80,7 @@ func (c *Chain) bannerDay(ctx context.Context) (uint64, bool) {
 	return RelativeBannerDay(ts, genesisDay), true
 }
 
-func (c *Chain) loadAccount(ctx context.Context, seat VaultMeta, day uint64, dayOK bool) AccountView {
+func (c *Chain) loadAccount(ctx context.Context, seat VaultMeta, day uint64, dayOK bool, baseCap int) AccountView {
 	row := AccountView{
 		Index:   seat.Index,
 		Kind:    seat.Kind,
@@ -147,9 +155,14 @@ func (c *Chain) loadAccount(ctx context.Context, seat VaultMeta, day uint64, day
 	row.Internal = formatUnits(uintAt(2))
 	row.Stamina = uintAt(3).String()
 	row.InQueue = boolAt(4)
-	cap := activityCap
 	stamina := int(uintAt(3).Uint64())
-	played := playedRounds(stamina, cap)
+	gamesPlayed := 0
+	gamesOK := false
+	if dayOK && reqs[17].Error == nil {
+		gamesPlayed = int(uintAt(17).Uint64())
+		gamesOK = true
+	}
+	played, cap := dailyRounds(stamina, gamesPlayed, gamesOK, baseCap)
 	row.Rounds = fmt.Sprintf("%d/%d", played, cap)
 	row.Status = accountStatus(played, cap, uintAt(3).Sign() == 0, row.InQueue)
 	if reqs[15].Error == nil {

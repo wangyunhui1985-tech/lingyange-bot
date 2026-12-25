@@ -302,12 +302,24 @@ func TestEmbeddedUIAndJSSyntax(t *testing.T) {
 	if !bytes.Contains(page, []byte("能打就打 · 可执行账号先入场")) || !bytes.Contains(page, []byte("按 24 人满桌凑批")) || !bytes.Contains(page, []byte("逐个串行 · 稳健单发")) {
 		t.Fatal("embedded index missing entry mode selector")
 	}
+	if !bytes.Contains(page, []byte("打满全部体力（按链上实际体力）")) {
+		t.Fatal("embedded index missing full-stamina default")
+	}
+	if bytes.Contains(page, []byte(`max="12"`)) || bytes.Contains(page, []byte("每天最多 12 局")) {
+		t.Fatal("embedded index still hard-caps play at 12 rounds")
+	}
+	if !bytes.Contains(page, []byte("自定义局数也可以大于 12")) {
+		t.Fatal("embedded index missing note that custom rounds may exceed 12")
+	}
 	js, err := os.ReadFile("public/app.js")
 	if err != nil {
 		t.Fatal(err)
 	}
 	if !bytes.Contains(js, []byte("选本组")) || !bytes.Contains(js, []byte("取消本组")) || !bytes.Contains(js, []byte("▾ 展开")) || !bytes.Contains(js, []byte("▴ 收起")) {
 		t.Fatal("app.js missing per-group select or collapse controls")
+	}
+	if !bytes.Contains(js, []byte("每号打满链上剩余体力")) || !bytes.Contains(js, []byte("function roundsNote()")) {
+		t.Fatal("app.js missing full-stamina play note")
 	}
 	if rec.Header().Get("Content-Security-Policy") == "" || rec.Header().Get("Referrer-Policy") != "no-referrer" {
 		t.Fatal("missing security headers")

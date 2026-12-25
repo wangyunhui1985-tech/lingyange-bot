@@ -15,7 +15,7 @@ const (
 	defaultGasFloor       = 450_000
 	ftDecimals            = 18
 	entryFeeFT            = 90
-	activityCap           = 12
+	activityCap           = 12 // base daily cap fallback; banner seats may have more on-chain stamina
 	defaultHeroID         = 1
 	maxHeroID             = 23
 )
