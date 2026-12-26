@@ -87,6 +87,43 @@ function autoFundFTNote() {
   return "已开启自动补 FT：小号钱包 FT 不够本局入场费时，主号会先补足差额。内部奖励已够 90 FT 时不补。";
 }
 
+function selectedAccountCount() {
+  const range = rangeValue();
+  if (range) {
+    try {
+      return parseRange(range).length;
+    } catch (err) {
+      return selectedList().length;
+    }
+  }
+  return selectedList().length;
+}
+
+function playConfirmText() {
+  const autoFT = $("autoFundFT").checked ? "开启" : "关闭";
+  const autoGas = $("autoFundGas").checked ? "开启" : "关闭";
+  return [
+    `已选账号数：${selectedAccountCount()}`,
+    `局数设置：${roundsNote()}`,
+    `Gas 下限：${$("gasFloor").value}`,
+    `自动补 FT：${autoFT}`,
+    `自动补 Gas：${autoGas}`,
+    "如需提前估算补币，可点旁边的「预演 Dry-Run」。",
+  ].join("\n");
+}
+
+function renderBatchFund(info) {
+  const status = $("batchFundStatus");
+  const input = $("batchFundAddr");
+  if (!status) return;
+  if (info && info.enabled && info.contract) {
+    status.textContent = info.hint || `已启用一笔补币：${info.contract}`;
+    if (input && document.activeElement !== input && !input.value) input.value = info.contract;
+  } else {
+    status.textContent = (info && info.hint) || "未配置批量补币合约，当前为逐笔转账。";
+  }
+}
+
 function sumField(rows, key) {
   return rows.reduce((sum, row) => {
     const n = Number(row[key]);
@@ -344,6 +381,7 @@ function render() {
   $("currentGame").textContent = ov.currentGame || "—";
   $("rpcError").hidden = !ov.rpcError;
   $("rpcError").textContent = ov.rpcError || "";
+  renderBatchFund(v.batchFund);
 
   const rows = currentRows();
   if (!state.selectionInitialized && rows.length) {
@@ -564,19 +602,9 @@ $("btnPlay").addEventListener("click", async () => {
     alert("自定义局数至少为 1，也可以大于 12");
     return;
   }
-  let estimate = "预计补齐：未能预估";
-  try {
-    const who = selectedList();
-    if (who.length) {
-      const res = await api("/api/preview", { who, autoFundFT: $("autoFundFT").checked, entryMode: $("entryMode").value });
-      estimate = previewSummaryText(res.summary);
-    }
-  } catch (err) {
-    estimate = `预计补齐：${err.message}`;
-  }
   withConfirm(
     "开始每日开打",
-    `${roundsNote()}，Gas 下限 ${$("gasFloor").value}。会优先花内部奖励，必要时自动授权 FT。${autoFundFTNote()}${estimate}`,
+    playConfirmText(),
     () => api("/api/play/start", actionPayload({ rounds, gasFloor: Number($("gasFloor").value), autoFundFT: $("autoFundFT").checked, entryMode: $("entryMode").value, ...autoGasPayload() })),
   );
 });
@@ -624,6 +652,37 @@ $("btnFundFT").addEventListener("click", () => withConfirm(
   `${$("ftMode").value === "topup" ? "补足到" : "每人转入"} ${$("ftAmount").value} FT。`,
   () => api("/api/fund-ft", actionPayload({ amount: $("ftAmount").value, mode: $("ftMode").value })),
 ));
+
+$("btnSaveBatchFund").addEventListener("click", async () => {
+  try {
+    state.view = await api("/api/batch-fund", { contract: $("batchFundAddr").value.trim() });
+    render();
+  } catch (err) {
+    alert(err.message);
+  }
+});
+
+$("btnApproveBatchFund").addEventListener("click", async () => {
+  if (state.view && state.view.locked) {
+    alert("请先解锁密钥文件");
+    return;
+  }
+  const addr = ($("batchFundAddr").value.trim() || (state.view && state.view.batchFund && state.view.batchFund.contract) || "");
+  if (!addr) {
+    alert("请先保存批量补币合约地址");
+    return;
+  }
+  if (!(await confirmAction("一次性授权 FT 和 DAI", `主号将授权批量补币合约 ${addr} 使用 FT 和 DAI。Anubis DAI 走 ERC-20 授权，不会发送原生代币。`))) return;
+  try {
+    if ($("batchFundAddr").value.trim()) {
+      state.view = await api("/api/batch-fund", { contract: $("batchFundAddr").value.trim() });
+    }
+    state.view = await api("/api/batch-fund/approve", {});
+    render();
+  } catch (err) {
+    alert(err.message);
+  }
+});
 
 $("btnImport").addEventListener("click", async () => {
   if (state.view && state.view.locked) {

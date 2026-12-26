@@ -83,6 +83,7 @@ type View struct {
 	CanDerive       bool             `json:"canDerive"`
 	Totals          Totals           `json:"totals"`
 	Version         string           `json:"version"`
+	BatchFund       BatchFundStatus  `json:"batchFund"`
 }
 
 type State struct {

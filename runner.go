@@ -24,6 +24,7 @@ type Runner struct {
 	play         PlayProgress
 	autoGas      AutoGasOpts
 	autoFundFT   bool
+	batchFund    *BatchFundStore
 }
 
 func NewRunner(chain *Chain, ks *Keystore, st *State) *Runner {
@@ -580,18 +581,18 @@ func (r *Runner) FundGas(ctx context.Context, who []common.Address, each *big.In
 		return fmt.Errorf("主号 DAI 不足：补完后须保留至少 %s DAI", formatUnits(masterReserveWei()))
 	}
 	r.st.Logf("", "向 %d 个队员各补 %s DAI", len(members), formatUnits(each))
+	jobs := make([]fundJob, 0, len(members))
 	for _, addr := range members {
-		if ctx.Err() != nil {
-			r.st.Logf("warn", "已停止：当前交易确认后不再发起下一笔")
-			return ctx.Err()
-		}
-		rec, err := r.chain.SendDAI(ctx, master, addr, each)
+		jobs = append(jobs, fundJob{To: addr, Amount: new(big.Int).Set(each)})
+	}
+	return r.dispatchTokenJobs(ctx, master, ContractDAI, jobs, func(job fundJob) error {
+		rec, err := r.chain.SendDAI(ctx, master, job.To, job.Amount)
 		if err != nil {
 			return err
 		}
-		r.st.Logf("ok", "已向 %s 转入 %s DAI，交易 %s", shortAddr(addr), formatUnits(each), rec.TxHash.Hex())
-	}
-	return nil
+		r.st.Logf("ok", "已向 %s 转入 %s DAI，交易 %s", shortAddr(job.To), formatUnits(job.Amount), rec.TxHash.Hex())
+		return nil
+	})
 }
 
 func (r *Runner) FundFT(ctx context.Context, who []common.Address, mode string, amount *big.Int) error {
@@ -609,6 +610,7 @@ func (r *Runner) FundFT(ctx context.Context, who []common.Address, mode string, 
 	if mode == "" {
 		mode = "fixed"
 	}
+	jobs := make([]fundJob, 0, len(who))
 	for _, addr := range who {
 		if ctx.Err() != nil {
 			r.st.Logf("warn", "已停止：当前交易确认后不再发起下一笔")
@@ -629,14 +631,17 @@ func (r *Runner) FundFT(ctx context.Context, who []common.Address, mode string, 
 			}
 			send = new(big.Int).Sub(amount, bal)
 		}
-		data := encodeVerified(selTransfer, encodeAddress(addr), encodeUint(send))
+		jobs = append(jobs, fundJob{To: addr, Amount: send})
+	}
+	return r.dispatchTokenJobs(ctx, master, addrFT, jobs, func(job fundJob) error {
+		data := encodeVerified(selTransfer, encodeAddress(job.To), encodeUint(job.Amount))
 		rec, err := r.chain.SendTx(ctx, master, addrFT, data, nil, 0)
 		if err != nil {
 			return err
 		}
-		r.st.Logf("ok", "已向 %s 转入 %s FT，交易 %s", shortAddr(addr), formatUnits(send), rec.TxHash.Hex())
-	}
-	return nil
+		r.st.Logf("ok", "已向 %s 转入 %s FT，交易 %s", shortAddr(job.To), formatUnits(job.Amount), rec.TxHash.Hex())
+		return nil
+	})
 }
 
 func (r *Runner) Prepare(ctx context.Context, who []common.Address, customMaster common.Address, plan *SectPlan) error {

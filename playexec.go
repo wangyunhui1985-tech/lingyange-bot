@@ -211,6 +211,16 @@ func (r *Runner) prefundReady(ctx context.Context, ready []*playSeat) []*playSea
 	}
 	gasNeed := gasCostWei(r.chain.GasFloor(), r.chain.GasPrice())
 	out := make([]*playSeat, 0, len(ready))
+	gasJobs := make([]fundJob, 0)
+	gasSnaps := map[common.Address]*playSeat{}
+	opts := r.AutoGas()
+	masterDAI := big.NewInt(0)
+	if opts.Enabled {
+		if bal, err := r.chain.NativeBalance(ctx, master.Address); err == nil {
+			masterDAI = bal
+		}
+	}
+	remainDAI := new(big.Int).Set(masterDAI)
 	for _, snap := range ready {
 		if ctx.Err() != nil {
 			r.st.Logf("warn", "已停止：不再发起新的补 Gas")
@@ -220,19 +230,50 @@ func (r *Runner) prefundReady(ctx context.Context, ready []*playSeat) []*playSea
 			out = append(out, snap)
 			continue
 		}
-		if r.AutoGas().Enabled && snap.dai.Cmp(gasNeed) < 0 {
-			if err := r.ensureMemberGas(ctx, snap.seat); err != nil {
+		if opts.Enabled && snap.dai.Cmp(gasNeed) < 0 {
+			masterTxCost := gasCostWei(r.chain.EstimateDAITransferGas(ctx, master.Address, snap.seat.Address, opts.Target), r.chain.GasPrice())
+			plan, err := PlanAutoGas(snap.dai, remainDAI, gasNeed, opts.Target, masterReserveWei(), masterTxCost)
+			if err != nil {
 				r.st.Logf("bad", "%s 补 Gas 失败，跳过：%v", shortAddr(snap.seat.Address), err)
 				continue
 			}
-			if dai, err := r.chain.NativeBalance(ctx, snap.seat.Address); err == nil {
-				snap.dai = dai
+			if plan.NeedTopUp {
+				gasJobs = append(gasJobs, fundJob{To: snap.seat.Address, Amount: plan.Send})
+				gasSnaps[snap.seat.Address] = snap
+				remainDAI = new(big.Int).Sub(remainDAI, plan.Send)
+				r.st.Logf("auto_fund_gas", "auto_fund_gas %s DAI 不足，主号先补到 %s DAI", shortAddr(snap.seat.Address), formatUnits(plan.Target))
 			}
-		} else if !r.AutoGas().Enabled && snap.dai.Cmp(gasNeed) < 0 {
+		} else if !opts.Enabled && snap.dai.Cmp(gasNeed) < 0 {
 			r.st.Logf("", "%s DAI 不足，跳过", shortAddr(snap.seat.Address))
 			continue
 		}
 		out = append(out, snap)
+	}
+	if len(gasJobs) > 0 {
+		if err := r.dispatchTokenJobs(ctx, master, ContractDAI, gasJobs, func(job fundJob) error {
+			rec, err := r.chain.SendDAI(ctx, master, job.To, job.Amount)
+			if err != nil {
+				return err
+			}
+			r.st.Logf("auto_fund_gas", "auto_fund_gas %s 已到账 %s DAI，交易 %s", shortAddr(job.To), formatUnits(job.Amount), rec.TxHash.Hex())
+			return nil
+		}); err != nil {
+			r.st.Logf("bad", "开打前自动补 Gas 失败：%v", err)
+		}
+		kept := out[:0]
+		for _, snap := range out {
+			if _, need := gasSnaps[snap.seat.Address]; need {
+				if dai, err := r.chain.NativeBalance(ctx, snap.seat.Address); err == nil {
+					snap.dai = dai
+				}
+				if snap.dai.Cmp(gasNeed) < 0 {
+					r.st.Logf("bad", "%s 补 Gas 后 DAI 仍不足，跳过", shortAddr(snap.seat.Address))
+					continue
+				}
+			}
+			kept = append(kept, snap)
+		}
+		out = kept
 	}
 
 	if !r.AutoFundFT() {
@@ -265,21 +306,48 @@ func (r *Runner) prefundReady(ctx context.Context, ready []*playSeat) []*playSea
 	for _, idx := range plan.Fund {
 		funded[idx] = true
 	}
-	kept := make([]*playSeat, 0, len(plan.Fund))
+	ftJobs := make([]fundJob, 0)
+	ftSnaps := make([]*playSeat, 0)
+	pending := make([]*playSeat, 0, len(plan.Fund))
 	for i, snap := range out {
 		if ctx.Err() != nil {
 			r.st.Logf("warn", "已停止：不再发起新的补 FT")
-			return kept
+			return pending
 		}
 		if !funded[i] {
 			r.st.Logf("bad", "%s 主号 FT 不足，未能补 %s FT，跳过", shortAddr(snap.seat.Address), formatUnits(snap.short))
 			continue
 		}
 		if snap.short.Sign() > 0 && snap.seat.Address != master.Address {
-			if err := r.transferEntryFT(ctx, master, snap); err != nil {
-				r.st.Logf("bad", "%s 自动补 FT 失败，跳过：%v", shortAddr(snap.seat.Address), err)
-				continue
+			ftJobs = append(ftJobs, fundJob{To: snap.seat.Address, Amount: new(big.Int).Set(snap.short)})
+			ftSnaps = append(ftSnaps, snap)
+			r.st.Logf("auto_fund_ft", "auto_fund_ft %s 入场 FT 不足，主号补 %s FT", shortAddr(snap.seat.Address), formatUnits(snap.short))
+		}
+		pending = append(pending, snap)
+	}
+	if len(ftJobs) > 0 {
+		if err := r.dispatchTokenJobs(ctx, master, addrFT, ftJobs, func(job fundJob) error {
+			data := encodeVerified(selTransfer, encodeAddress(job.To), encodeUint(job.Amount))
+			rec, err := r.chain.SendTx(ctx, master, addrFT, data, nil, 0)
+			if err != nil {
+				return err
 			}
+			r.st.Logf("auto_fund_ft", "auto_fund_ft %s 已到账 %s FT，交易 %s", shortAddr(job.To), formatUnits(job.Amount), rec.TxHash.Hex())
+			return nil
+		}); err != nil {
+			r.st.Logf("bad", "开打前自动补 FT 失败：%v", err)
+		}
+		for _, snap := range ftSnaps {
+			if err := r.refreshEntryFT(ctx, snap); err != nil {
+				r.st.Logf("bad", "%s 自动补 FT 后读取余额失败：%v", shortAddr(snap.seat.Address), err)
+			}
+		}
+	}
+	kept := make([]*playSeat, 0, len(pending))
+	for _, snap := range pending {
+		if snap.short.Sign() > 0 && snap.seat.Address != master.Address {
+			r.st.Logf("bad", "%s 自动补 FT 失败，跳过", shortAddr(snap.seat.Address))
+			continue
 		}
 		kept = append(kept, snap)
 	}
@@ -294,6 +362,10 @@ func (r *Runner) transferEntryFT(ctx context.Context, master *Seat, snap *playSe
 		return err
 	}
 	r.st.Logf("auto_fund_ft", "auto_fund_ft %s 已到账 %s FT，交易 %s", shortAddr(snap.seat.Address), formatUnits(snap.short), rec.TxHash.Hex())
+	return r.refreshEntryFT(ctx, snap)
+}
+
+func (r *Runner) refreshEntryFT(ctx context.Context, snap *playSeat) error {
 	wallet, err := r.chain.CallUint(ctx, addrFT, encodeVerified(selBalanceOf, encodeAddress(snap.seat.Address)))
 	if err != nil {
 		return err

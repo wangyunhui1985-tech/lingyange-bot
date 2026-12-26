@@ -65,6 +65,8 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("/api/sweep-gas", s.guard(s.handleSweepGas, true, true))
 	mux.HandleFunc("/api/fund-gas", s.guard(s.handleFundGas, true, true))
 	mux.HandleFunc("/api/fund-ft", s.guard(s.handleFundFT, true, true))
+	mux.HandleFunc("/api/batch-fund", s.guard(s.handleBatchFund, true, false))
+	mux.HandleFunc("/api/batch-fund/approve", s.guard(s.handleBatchFundApprove, true, true))
 	mux.HandleFunc("/api/prepare", s.guard(s.handlePrepare, true, true))
 	mux.HandleFunc("/api/", http.NotFound)
 	mux.Handle("/", uiHandler())
@@ -164,6 +166,7 @@ func (s *Server) snapshot() View {
 	}
 	v.Totals = Summarize(v.Rows, v.Overview)
 	v.Version = currentVersion()
+	v.BatchFund = s.batchStore().Status()
 	if m := s.ks.MasterMeta(); m != nil {
 		v.Master = m.Address
 	}
@@ -610,6 +613,49 @@ func (s *Server) handleFundGas(w http.ResponseWriter, r *http.Request) {
 	}
 	s.runWrite(w, "补 Gas", func(ctx context.Context) error {
 		return s.run.FundGas(ctx, who, amount)
+	})
+}
+
+func (s *Server) batchStore() *BatchFundStore {
+	if store := s.run.BatchFund(); store != nil {
+		return store
+	}
+	store := LoadBatchFund(s.ks.Path())
+	s.run.SetBatchFund(store)
+	return store
+}
+
+func (s *Server) handleBatchFund(w http.ResponseWriter, r *http.Request) {
+	var b struct {
+		Contract string `json:"contract"`
+	}
+	if err := s.body(r, &b); err != nil {
+		s.fail(w, 400, err)
+		return
+	}
+	status, err := s.batchStore().Save(b.Contract)
+	if err != nil {
+		s.fail(w, 400, err)
+		return
+	}
+	if status.Enabled {
+		s.st.Logf("ok", "已保存批量补币合约 %s", status.Contract)
+	} else {
+		s.st.Logf("", "已清空批量补币合约，退回逐笔转账")
+	}
+	s.writeJSON(w, 200, s.snapshot())
+}
+
+func (s *Server) handleBatchFundApprove(w http.ResponseWriter, r *http.Request) {
+	var b struct{}
+	if r.Body != nil && r.ContentLength != 0 {
+		if err := s.body(r, &b); err != nil {
+			s.fail(w, 400, err)
+			return
+		}
+	}
+	s.runWrite(w, "授权批量补币", func(ctx context.Context) error {
+		return s.run.ApproveBatchFund(ctx)
 	})
 }
 

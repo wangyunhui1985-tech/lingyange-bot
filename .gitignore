@@ -27,3 +27,4 @@ settings.json
 *.bak
 *.bak*
 .data/
+batchfund.json
