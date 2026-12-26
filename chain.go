@@ -17,12 +17,21 @@ import (
 	"github.com/ethereum/go-ethereum/rpc"
 )
 
+const rpcCooldown = 90 * time.Second
+
+type rpcHealth struct {
+	coolUntil time.Time
+	lastOK    time.Time
+	latency   time.Duration
+}
+
 type Chain struct {
 	mu          sync.Mutex
 	dialMu      sync.Mutex
 	sendMu      sync.Mutex
 	senderLocks map[common.Address]*sync.Mutex
 	rpcs        []string
+	health      []rpcHealth
 	cur         int
 	c           *ethclient.Client
 	chainID     int64
@@ -31,7 +40,76 @@ type Chain struct {
 }
 
 func NewChain(rpcs []string, id int64) *Chain {
-	return &Chain{rpcs: rpcs, chainID: id, gasPrice: defaultGasPrice(), gasFloor: defaultGasFloor}
+	return &Chain{rpcs: rpcs, health: make([]rpcHealth, len(rpcs)), chainID: id, gasPrice: defaultGasPrice(), gasFloor: defaultGasFloor}
+}
+
+func rpcCooling(h rpcHealth, now time.Time) bool {
+	return !h.coolUntil.IsZero() && now.Before(h.coolUntil)
+}
+
+// pickRPC prefers a recently successful, fast endpoint and skips nodes that
+// just timed out. If every node is cooling, it still returns the one whose
+// cooldown ends first so the bot never gets stuck with no candidate.
+func pickRPC(health []rpcHealth, now time.Time) int {
+	if len(health) == 0 {
+		return 0
+	}
+	best := -1
+	for i, h := range health {
+		if rpcCooling(h, now) {
+			continue
+		}
+		if best < 0 || rpcBetter(h, health[best]) {
+			best = i
+		}
+	}
+	if best >= 0 {
+		return best
+	}
+	best = 0
+	for i := 1; i < len(health); i++ {
+		if health[i].coolUntil.Before(health[best].coolUntil) {
+			best = i
+		}
+	}
+	return best
+}
+
+func rpcBetter(a, b rpcHealth) bool {
+	if a.lastOK.IsZero() != b.lastOK.IsZero() {
+		return !a.lastOK.IsZero()
+	}
+	if !a.lastOK.Equal(b.lastOK) {
+		return a.lastOK.After(b.lastOK)
+	}
+	if a.latency == 0 && b.latency == 0 {
+		return false
+	}
+	if a.latency == 0 {
+		return false
+	}
+	if b.latency == 0 {
+		return true
+	}
+	return a.latency < b.latency
+}
+
+func (c *Chain) markRPCOK(i int, latency time.Duration) {
+	if i < 0 || i >= len(c.health) {
+		return
+	}
+	c.health[i].coolUntil = time.Time{}
+	c.health[i].lastOK = time.Now()
+	if latency > 0 {
+		c.health[i].latency = latency
+	}
+}
+
+func (c *Chain) markRPCFail(i int) {
+	if i < 0 || i >= len(c.health) {
+		return
+	}
+	c.health[i].coolUntil = time.Now().Add(rpcCooldown)
 }
 
 func (c *Chain) SetGasPrice(wei *big.Int) {
@@ -69,11 +147,32 @@ func (c *Chain) client(ctx context.Context) (*ethclient.Client, error) {
 		c.mu.Unlock()
 		return cl, nil
 	}
-	start := c.cur
+	now := time.Now()
+	start := pickRPC(c.health, now)
 	c.mu.Unlock()
 	var last error
-	for offset := range c.rpcs {
-		i := (start + offset) % len(c.rpcs)
+	tried := map[int]bool{}
+	for attempt := 0; attempt < len(c.rpcs); attempt++ {
+		c.mu.Lock()
+		i := start
+		if attempt > 0 {
+			i = pickRPC(c.health, time.Now())
+			if tried[i] {
+				for offset := 0; offset < len(c.rpcs); offset++ {
+					cand := (start + attempt + offset) % len(c.rpcs)
+					if !tried[cand] {
+						i = cand
+						break
+					}
+				}
+			}
+		}
+		c.mu.Unlock()
+		if tried[i] {
+			break
+		}
+		tried[i] = true
+		started := time.Now()
 		attemptCtx, cancel := context.WithTimeout(ctx, 8*time.Second)
 		cl, err := ethclient.DialContext(attemptCtx, c.rpcs[i])
 		if err == nil {
@@ -91,11 +190,15 @@ func (c *Chain) client(ctx context.Context) (*ethclient.Client, error) {
 			if ctx.Err() != nil {
 				return nil, ctx.Err()
 			}
+			c.mu.Lock()
+			c.markRPCFail(i)
+			c.mu.Unlock()
 			last = err
 			continue
 		}
 		c.mu.Lock()
 		c.c, c.cur = cl, i
+		c.markRPCOK(i, time.Since(started))
 		c.mu.Unlock()
 		return cl, nil
 	}
@@ -109,10 +212,14 @@ func (c *Chain) retry(ctx context.Context, fn func(context.Context, *ethclient.C
 		if err != nil {
 			return err
 		}
+		started := time.Now()
 		attemptCtx, cancel := context.WithTimeout(ctx, 12*time.Second)
 		err = fn(attemptCtx, cl)
 		cancel()
 		if err == nil {
+			c.mu.Lock()
+			c.markRPCOK(c.cur, time.Since(started))
+			c.mu.Unlock()
 			return nil
 		}
 		last = err
@@ -124,9 +231,10 @@ func (c *Chain) retry(ctx context.Context, fn func(context.Context, *ethclient.C
 		}
 		c.mu.Lock()
 		if c.c == cl {
+			c.markRPCFail(c.cur)
 			c.c.Close()
 			c.c = nil
-			c.cur = (c.cur + 1) % len(c.rpcs)
+			c.cur = pickRPC(c.health, time.Now())
 		}
 		c.mu.Unlock()
 		select {

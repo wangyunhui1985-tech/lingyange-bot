@@ -76,6 +76,7 @@ func main() {
 	}
 	st := NewState()
 	run := NewRunner(chain, ks, st)
+	run.SetBatchFund(LoadBatchFund(*keyfile))
 	srv, err := NewServer(ks, st, run, chain)
 	if err != nil {
 		log.Fatalf("  起服务失败：%v", err)

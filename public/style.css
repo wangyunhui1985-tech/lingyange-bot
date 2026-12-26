@@ -127,6 +127,9 @@ input[type="checkbox"] { width: auto; padding: 0; }
 .auto-gas { margin-top: 10px; }
 .log-console .log .auto_fund_gas, .log-console .log .auto_fund_ft { color: #e6c36a; }
 .note { background: var(--jade-bg); color: var(--jade); border-radius: 12px; padding: 8px 10px; font-weight: 600; }
+.batch-fund { margin-top: 16px; padding-top: 12px; border-top: 1px dashed var(--line); }
+.batch-fund .hero-t { font-size: 18px; }
+.batch-fund input[type="text"] { min-width: min(420px, 100%); }
 .picked label { min-width: 140px; }
 #sectChoice { min-width: min(320px, 100%); }
 code { font-family: var(--mono); }

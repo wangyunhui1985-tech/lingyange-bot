@@ -130,6 +130,20 @@
             <button id="btnFundFT">批量分发 FT</button>
             <button id="btnRefreshPrepare">刷新状态/师父信息</button>
           </div>
+          <div class="batch-fund">
+            <div class="hero-t">一笔补币</div>
+            <p class="dim">可选。填入你自己部署的批量分发合约地址后，主号先授权 FT 和 DAI（Anubis DAI 是 ERC-20），多个队员的补币会合并成一笔交易。地址留空并保存，即退回原来的逐笔转账。本程序不内置任何合约地址。</p>
+            <div class="row">
+              <label>批量补币合约地址
+                <input id="batchFundAddr" type="text" placeholder="0x… 留空则逐笔转账" />
+              </label>
+            </div>
+            <div class="ops">
+              <button id="btnSaveBatchFund" type="button">保存合约地址</button>
+              <button id="btnApproveBatchFund" type="button">一次性授权 FT 和 DAI</button>
+            </div>
+            <p id="batchFundStatus" class="note">未配置批量补币合约，当前为逐笔转账。</p>
+          </div>
         </section>
 
         <section class="panel">

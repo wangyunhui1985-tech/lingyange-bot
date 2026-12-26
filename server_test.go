@@ -311,6 +311,9 @@ func TestEmbeddedUIAndJSSyntax(t *testing.T) {
 	if !bytes.Contains(page, []byte("自定义局数也可以大于 12")) {
 		t.Fatal("embedded index missing note that custom rounds may exceed 12")
 	}
+	if !bytes.Contains(page, []byte("一笔补币")) || !bytes.Contains(page, []byte("保存合约地址")) || !bytes.Contains(page, []byte("一次性授权 FT 和 DAI")) {
+		t.Fatal("embedded index missing batch fund card")
+	}
 	js, err := os.ReadFile("public/app.js")
 	if err != nil {
 		t.Fatal(err)
@@ -320,6 +323,21 @@ func TestEmbeddedUIAndJSSyntax(t *testing.T) {
 	}
 	if !bytes.Contains(js, []byte("每号打满链上剩余体力")) || !bytes.Contains(js, []byte("function roundsNote()")) {
 		t.Fatal("app.js missing full-stamina play note")
+	}
+	if !bytes.Contains(js, []byte("function playConfirmText()")) || !bytes.Contains(js, []byte("预演 Dry-Run")) {
+		t.Fatal("app.js missing instant play confirm text")
+	}
+	playIdx := bytes.Index(js, []byte(`$("btnPlay").addEventListener`))
+	previewIdx := bytes.Index(js, []byte(`$("btnPreview").addEventListener`))
+	if playIdx < 0 || previewIdx < 0 {
+		t.Fatal("app.js missing play or preview handlers")
+	}
+	playHandler := js[playIdx:]
+	if next := bytes.Index(playHandler[1:], []byte("$(\"btn")); next >= 0 {
+		playHandler = playHandler[:next+1]
+	}
+	if bytes.Contains(playHandler, []byte("/api/preview")) {
+		t.Fatal("start play must not call /api/preview before the confirm dialog")
 	}
 	if rec.Header().Get("Content-Security-Policy") == "" || rec.Header().Get("Referrer-Policy") != "no-referrer" {
 		t.Fatal("missing security headers")
